@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Doktor Paneli</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #e9ecef; padding: 20px; }
+        .card { background: white; padding: 20px; margin-bottom: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        h2, h3 { color: #333; }
+        input, button { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; }
+        button { background-color: #28a745; color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { background-color: #218838; }
+        #doktorPaneli { display: none; }
+        .liste-elemani { background: #f8f9fa; padding: 10px; border-left: 4px solid #28a745; margin-bottom: 10px; }
+        .sira-no { font-size: 20px; font-weight: bold; color: #dc3545; }
+    </style>
+</head>
+<body>
+
+    <div id="girisEkrani" class="card">
+        <h2>🩺 Doktor Girişi</h2>
+        <input type="text" id="girisKullanici" placeholder="Kullanıcı Adı">
+        <input type="password" id="girisSifre" placeholder="Şifre">
+        <button id="btnGirisYap">Giriş Yap</button>
+    </div>
+
+    <div id="doktorPaneli">
+        <h2>Hoşgeldin, <span id="hosgeldinIsim"></span></h2>
+        
+        <div class="card">
+            <h3>📋 Bekleyen Hastalar (Anlık)</h3>
+            <div id="hastaListesi"></div>
+        </div>
+
+        <div class="card">
+            <h3>✉️ Gelen Mesajlar (Anlık)</h3>
+            <div id="mesajListesi"></div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getDatabase, ref, get, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDK5HSGiv6B2ioWq0pyuMqktBlxevsWI_w",
+            authDomain: "uuuuyy.firebaseapp.com",
+            projectId: "uuuuyy",
+            databaseURL: "https://uuuuyy-default-rtdb.firebaseio.com",
+            storageBucket: "uuuuyy.firebasestorage.app",
+            messagingSenderId: "596786516997",
+            appId: "1:596786516997:web:f21b42fe936c2de7b3386c"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        let aktifDoktorId = null;
+
+        document.getElementById("btnGirisYap").addEventListener("click", () => {
+            const kAdi = document.getElementById("girisKullanici").value;
+            const sifre = document.getElementById("girisSifre").value;
+
+            get(ref(db, 'doktorlar')).then((snapshot) => {
+                let girisBasarili = false;
+                snapshot.forEach((child) => {
+                    const doc = child.val();
+                    if (doc.kullaniciAdi === kAdi && doc.sifre === sifre) {
+                        aktifDoktorId = child.key;
+                        girisBasarili = true;
+                        document.getElementById("hosgeldinIsim").innerText = doc.kullaniciAdi;
+                    }
+                });
+
+                if (girisBasarili) {
+                    document.getElementById("girisEkrani").style.display = "none";
+                    document.getElementById("doktorPaneli").style.display = "block";
+                    verileriDinle(); // Anlık dinlemeyi başlat
+                } else {
+                    alert("Kullanıcı adı veya şifre hatalı!");
+                }
+            }).catch(err => alert("Bağlantı hatası: " + err));
+        });
+
+        function verileriDinle() {
+            // Hastaları Dinle
+            onValue(ref(db, `kayitlar/${aktifDoktorId}`), (snapshot) => {
+                const liste = document.getElementById("hastaListesi");
+                liste.innerHTML = "";
+                if (!snapshot.exists()) return liste.innerHTML = "<p>Bekleyen hasta yok.</p>";
+                
+                snapshot.forEach((child) => {
+                    const hasta = child.val();
+                    liste.innerHTML += `
+                        <div class="liste-elemani">
+                            <span class="sira-no">Sıra: ${hasta.siraNo}</span><br>
+                            <b>İsim:</b> ${hasta.isim}<br>
+                            <b>T.C.:</b> ${hasta.tc}<br>
+                            <small>Kayıt: ${hasta.tarih}</small>
+                        </div>
+                    `;
+                });
+            });
+
+            // Mesajları Dinle
+            onValue(ref(db, `mesajlar/${aktifDoktorId}`), (snapshot) => {
+                const liste = document.getElementById("mesajListesi");
+                liste.innerHTML = "";
+                if (!snapshot.exists()) return liste.innerHTML = "<p>Yeni mesaj yok.</p>";
+                
+                snapshot.forEach((child) => {
+                    const msg = child.val();
+                    liste.innerHTML += `
+                        <div class="liste-elemani">
+                            <p>${msg.mesaj}</p>
+                            <small>Gönderim: ${msg.tarih}</small>
+                        </div>
+                    `;
+                });
+            });
+        }
+    </script>
+</body>
+</html>
